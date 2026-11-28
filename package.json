@@ -35,6 +35,7 @@
     "@tanstack/react-query": "^5.104.2",
     "hono": "^4.13.13",
     "jszip": "^3.10.2",
+    "libheif-js": "^1.23.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zod": "^4.6.7"

@@ -3,6 +3,7 @@ import { MAX_UPLOAD_BYTES, type Op, type Row } from '../../../shared/schema';
 import { api } from '../data/api';
 import { coverOf, type PLib, type PShot } from '../data/project';
 import type { Img } from '../lib/util';
+import { decodeHeif, isHeif, isImageFile } from '../lib/heic';
 import { uid } from '../lib/util';
 import { commit, renumberOps } from './actions';
 import { engine, getState, project, setState, toast } from './state';
@@ -37,9 +38,29 @@ async function encode(bmp: ImageBitmap, max: number): Promise<Blob> {
   return (await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.85)))!;
 }
 
+/** The browser can't read this file's format (e.g. TIFF or RAW in Chrome). */
+export class ImageFormatError extends Error {}
+
+async function decode(file: File): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);
+  } catch {
+    // iPhone photos (HEIC) in Chrome/Firefox: decoded by libheif, loaded on demand
+    if (await isHeif(file)) return decodeHeif(file);
+    const ext = /\.([a-z0-9]{2,5})$/i.exec(file.name)?.[1] ?? file.type.replace(/^image\//, '');
+    throw new ImageFormatError(ext.toUpperCase());
+  }
+}
+
+/** The toast for a failed upload: names the format when the browser couldn't read the photo. */
+export function uploadFailText(e: unknown): string {
+  if (e instanceof ImageFormatError) return `صيغة الصورة${e.message ? ` (${e.message})` : ''} ما يقرأها المتصفح — احفظها JPG أو PNG وارفعها`;
+  return 'الصورة ما انرفعت';
+}
+
 /** keepOriginal: a photo that is already small enough is stored byte for byte (project import). */
 export async function compress(file: File, keepOriginal = false): Promise<{ full: Blob; thumb: Blob; width: number; height: number }> {
-  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' } as ImageBitmapOptions);
+  const bmp = await decode(file);
   try {
     const asIs = keepOriginal && Math.max(bmp.width, bmp.height) <= FULL && /^image\/(webp|jpeg|png)$/.test(file.type);
     const full = asIs ? file : await encode(bmp, FULL);
@@ -53,7 +74,7 @@ export async function compress(file: File, keepOriginal = false): Promise<{ full
 
 /** Compresses and uploads one file; returns the new image id. */
 export async function uploadFile(file: File, keepOriginal = false): Promise<string> {
-  if (!/^image\//.test(file.type)) throw new Error('type');
+  if (!isImageFile(file)) throw new Error('type');
   if (file.size > MAX_UPLOAD_BYTES) throw new Error('size');
   return uploadCompressed(await compress(file, keepOriginal));
 }
@@ -90,7 +111,7 @@ const files = new Map<string, File>();
 /** Adds files as images of a shot / character / location / moodboard. */
 export function addFiles(target: Target, list: FileList | File[]) {
   if (getState().offline) return toast('ما فيه اتصال، ما انحفظ', { tone: 'danger' });
-  const imgs = [...list].filter((f) => /^image\//.test(f.type));
+  const imgs = [...list].filter(isImageFile);
   if (!imgs.length) return;
   for (const f of imgs) {
     if (f.size > MAX_UPLOAD_BYTES) {
@@ -118,9 +139,9 @@ async function runUpload(target: Target, tempId: string) {
       return l.filter((i) => i.imageId !== tempId);
     });
     files.delete(tempId);
-  } catch {
+  } catch (e) {
     setUploads(key, (l) => l.map((i) => (i.imageId === tempId ? { ...i, error: true, uploading: false } : i)));
-    toast('الصورة ما انرفعت', { tone: 'danger' });
+    toast(uploadFailText(e), { tone: 'danger' });
   }
 }
 
@@ -195,7 +216,7 @@ export function moveImage(target: Target, from: number, to: number) {
 export async function filesToMoodboard(list: FileList, pos: { x: number; y: number }) {
   const p = project();
   if (!p || getState().offline) return;
-  const imgs = [...list].filter((f) => /^image\//.test(f.type) && f.size <= MAX_UPLOAD_BYTES);
+  const imgs = [...list].filter((f) => isImageFile(f) && f.size <= MAX_UPLOAD_BYTES);
   if (!imgs.length) return;
   toast('يرفع الصور…');
   try {
@@ -207,7 +228,7 @@ export async function filesToMoodboard(list: FileList, pos: { x: number; y: numb
       { op: 'create', entity: 'boardCards', id: uid('bc'), fields: { projectId: p.id, kind: 'moodboard', refId: mid, x: pos.x, y: pos.y } },
     ];
     commit(ops, { history: 'لوحة مزاج' });
-  } catch {
-    toast('الصورة ما انرفعت', { tone: 'danger' });
+  } catch (e) {
+    toast(uploadFailText(e), { tone: 'danger' });
   }
 }

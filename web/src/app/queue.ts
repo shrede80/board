@@ -3,6 +3,7 @@ import { api, ApiError } from '../data/api';
 import { uid } from '../lib/util';
 import { compress, uploadCompressed, type Compressed } from './images';
 import { getState, setState, toast, type PendingIdea } from './state';
+import { isImageFile } from '../lib/heic';
 
 /**
  * Ideas typed on the phone wait here until they reach the server (UPDATE-1 ج8).
@@ -95,7 +96,7 @@ export function requestPersist() {
 
 /** Saves the idea on the device first, then sends it. Returns the idea id, or null if nothing was saved. */
 export async function queueIdea(o: { text: string; files: File[]; projectId: string | null; sceneId: string | null }): Promise<string | null> {
-  const files = o.files.filter((f) => /^image\//.test(f.type)).slice(0, MAX_IDEA_IMAGES);
+  const files = o.files.filter(isImageFile).slice(0, MAX_IDEA_IMAGES);
   if (files.some((f) => f.size > MAX_UPLOAD_BYTES)) {
     toast('الصورة أكبر من 15 ميجا', { tone: 'danger' });
     return null;

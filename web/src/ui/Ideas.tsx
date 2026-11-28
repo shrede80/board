@@ -4,13 +4,14 @@ import { MAX_IDEA_IMAGES, type Row } from '../../../shared/schema';
 import { ideaTime } from '../../../shared/time';
 import { dragEnd, dragStart } from '../app/dnd';
 import { addIdea, CONVERT_LABEL, convertIdea, deleteIdea, ideaProject, liveIdeas, markRead, moveIdea, updateIdea } from '../app/ideas';
-import { uploadFile } from '../app/images';
+import { uploadFailText, uploadFile } from '../app/images';
 import { engine, openMenu, setState, toast, useApp, useProject, type MenuEntry } from '../app/state';
 import { api } from '../data/api';
 import { Button, Field, Icon, Select, Textarea } from '../ds/ds';
 import { frameBg, imageUrl, pad2 } from '../lib/util';
 import { Overlay } from './Pages';
 import type { ConvertKind } from '../../../shared/ideas';
+import { isImageFile } from '../lib/heic';
 
 const CONVERT_ICON: Record<ConvertKind, string> = { shot: 'film', scene: 'plus', refs: 'image', note: 'file', moodboard: 'sparkles' };
 
@@ -128,7 +129,7 @@ export function IdeaQuickAdd({ projectId = null, autoFocus, inputRef }: { projec
   const own = useRef<HTMLTextAreaElement>(null);
   const ref = inputRef ?? own;
   const fileRef = useRef<HTMLInputElement>(null);
-  const add = (list: File[]) => setFiles((cur) => [...cur, ...list.filter((f) => /^image\//.test(f.type)).map((f) => ({ f, url: URL.createObjectURL(f) }))].slice(0, MAX_IDEA_IMAGES));
+  const add = (list: File[]) => setFiles((cur) => [...cur, ...list.filter(isImageFile).map((f) => ({ f, url: URL.createObjectURL(f) }))].slice(0, MAX_IDEA_IMAGES));
   const save = async () => {
     if (busy || (!text.trim() && !files.length)) return;
     setBusy(true);
@@ -217,10 +218,10 @@ export function IdeaEditDialog() {
     if (room <= 0) return toast('الحد 10 صور للفكرة');
     setBusy(true);
     try {
-      const ids = await Promise.all(list.filter((f) => /^image\//.test(f.type)).slice(0, room).map((f) => uploadFile(f)));
+      const ids = await Promise.all(list.filter(isImageFile).slice(0, room).map((f) => uploadFile(f)));
       setImages((cur) => [...cur, ...ids]);
-    } catch {
-      toast('الصورة ما انرفعت', { tone: 'danger' });
+    } catch (e) {
+      toast(uploadFailText(e), { tone: 'danger' });
     }
     setBusy(false);
   };

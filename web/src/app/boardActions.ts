@@ -7,11 +7,12 @@ import { MOOD_PALETTE, MOODS } from '../lib/constants';
 import { pad2, uid } from '../lib/util';
 import { addScene, addShot, centerWorldRef, commit, nextZ, createFromTemplate, deleteScene, deleteShot, deleteSelection, duplicateShot, moveScene, moveShot, openEditor, renumberOps, toggleFilter } from './actions';
 import { boardItems, boxOf, fitAll, itemBoxes, itemOf, openItem, posOp, autoArrange, type Item } from './board';
-import { uploadFile } from './images';
+import { uploadFailText, uploadFile } from './images';
 import { kb } from './keyLabels';
 import { openPlan } from './plan';
 import { saveSceneEntry } from './templates';
 import { askConfirm, engine, getState, openMenu, project, setState, toast, type MenuEntry, type MenuItem } from './state';
+import { isImageFile } from '../lib/heic';
 
 /**
  * Board actions behind the right-click / ⋯ menus and the keyboard (UPDATE-1 أ2–أ8).
@@ -325,7 +326,7 @@ export function addCard(kind: 'heading' | 'frame', pos = centerWorldRef()) {
 export async function addImageCards(files: FileList | File[], pos = centerWorldRef()) {
   const p = project();
   if (!p || getState().offline) return toast('ما فيه اتصال، ما انحفظ', { tone: 'danger' });
-  const list = [...files].filter((f) => /^image\//.test(f.type));
+  const list = [...files].filter(isImageFile);
   if (!list.length) return;
   if (list.some((f) => f.size > MAX_UPLOAD_BYTES)) toast('صورة فوق 15MB ما انضافت', { tone: 'danger' });
   const ok = list.filter((f) => f.size <= MAX_UPLOAD_BYTES);
@@ -343,8 +344,8 @@ export async function addImageCards(files: FileList | File[], pos = centerWorldR
       x -= 260 + 24; // next one to the left (RTL)
     }
     if (commit(ops, { history: 'إضافة صورة' })) setState({ selection: made });
-  } catch {
-    toast('الصورة ما انرفعت', { tone: 'danger' });
+  } catch (e) {
+    toast(uploadFailText(e), { tone: 'danger' });
   }
 }
 

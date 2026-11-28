@@ -5,7 +5,7 @@ import {
   popCh, postponeCard, pushCh, remainingInStage, replaceCh, setDayField, setJournal, stageColor, stageNames, stageOfSeq, startChallenge, syncRegretIdea,
   TOTAL_DAYS, useChallenge, view, type ChCard, type ChRoute, type ChView,
 } from '../app/challenge';
-import { uploadFile } from '../app/images';
+import { uploadFailText, uploadFile } from '../app/images';
 import { askConfirm, engine, getState, setState, toast, useApp } from '../app/state';
 import { commit, openProject } from '../app/actions';
 import { clock, RIYADH, sunToday } from '../../../shared/sun';
@@ -15,6 +15,7 @@ import { api } from '../data/api';
 import { useIsMobile } from '../lib/device';
 import { AddSheet } from './m/AddSheet';
 import { Sheet, SheetRow } from './m/kit';
+import { isImageFile } from '../lib/heic';
 
 /**
  * «تحدي العشرين إطاراً» (UPDATE-2 §4, mockups/challenge.html). Calm screens: a title, one line,
@@ -737,7 +738,7 @@ function Pics({ day, field, max, testid }: { day: Row; field: 'stillImageIds' | 
   const input = useRef<HTMLInputElement>(null);
   const ids = ((dayRow(day.id) ?? day)[field] as string[] | undefined) ?? [];
   const add = async (files: FileList | null) => {
-    const list = [...(files ?? [])].filter((f) => /^image\//.test(f.type)).slice(0, Math.max(0, max - ids.length));
+    const list = [...(files ?? [])].filter(isImageFile).slice(0, Math.max(0, max - ids.length));
     if (!list.length) return;
     setUploading((n) => n + list.length);
     for (const f of list) {
@@ -745,8 +746,8 @@ function Pics({ day, field, max, testid }: { day: Row; field: 'stillImageIds' | 
         const id = await uploadFile(f);
         const cur = ((dayRow(day.id) ?? day)[field] as string[]) ?? [];
         if (cur.length < max) setDayField(day, { [field]: [...cur, id] });
-      } catch {
-        toast('الصورة ما انرفعت', { tone: 'danger' });
+      } catch (e) {
+        toast(uploadFailText(e), { tone: 'danger' });
       }
       setUploading((n) => n - 1);
     }

@@ -10,6 +10,7 @@ import { SIZES } from '../../lib/constants';
 import { pad2, uid } from '../../lib/util';
 import { useSummaries } from '../Home';
 import { Sheet } from './kit';
+import { isImageFile } from '../../lib/heic';
 
 /**
  * ＋ (UPDATE-1 ج5, mobile.html screen 5): فكرة | لقطة | مشهد. Idea is the default and is two taps
@@ -62,7 +63,7 @@ function IdeaForm({ close }: { close: () => void }) {
   const addFilesLocal = (list: FileList | null) => {
     if (!list) return;
     // copy now: clearing the input empties its live FileList
-    const added = [...list].filter((f) => /^image\//.test(f.type)).map((f) => ({ f, url: URL.createObjectURL(f) }));
+    const added = [...list].filter(isImageFile).map((f) => ({ f, url: URL.createObjectURL(f) }));
     setFiles((cur) => [...cur, ...added].slice(0, 10));
   };
   const addLink = async () => {

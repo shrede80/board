@@ -5,7 +5,7 @@ import { api } from '../data/api';
 import { findShot, moodHex, type PProject } from '../data/project';
 import { frameBg, pad2, uid, type Img } from '../lib/util';
 import { centerWorldRef, commit, nextZ, newShotFields, openEditor, openProject, setMode } from './actions';
-import { uploadFile } from './images';
+import { uploadFailText, uploadFile } from './images';
 import { engine, getState, project, setState, toast } from './state';
 
 /**
@@ -39,8 +39,8 @@ export async function addIdea(o: { text: string; files?: File[]; imageIds?: stri
   if (files.length) {
     try {
       imageIds = [...imageIds, ...(await Promise.all(files.map((f) => uploadFile(f))))].slice(0, MAX_IDEA_IMAGES);
-    } catch {
-      toast('الصورة ما انرفعت', { tone: 'danger' });
+    } catch (e) {
+      toast(uploadFailText(e), { tone: 'danger' });
       return null;
     }
   }
